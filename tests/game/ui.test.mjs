@@ -5,6 +5,7 @@ export default async function(pg,{ok}){
  await pg.evaluate(()=>{localStorage.clear();document.getElementById('start').click()});await pg.waitForTimeout(5000);await installHelpers(pg);
  ok(await pg.evaluate(()=>['','kaart','tree'].map(k=>subject(k)).join()==='fr,fr,fr'),'Niek gets French in the game');
  ok(await pg.evaluate(()=>{askOne(subject(),{kicker:'T',title:'T'},()=>({head:'x',buttons:[['Sluiten',closePanel,true]]}));const q=document.querySelector('.question')?.firstChild?.textContent?.trim();closePanel();return FrenchCourse.bank.some(b=>b.displayPrompt===q)}),'a game question for Niek comes from the French bank');
+ ok(await pg.evaluate(()=>{const was=profile;profile='Floor';const german=subject()==='de';askOne(subject(),{kicker:'T',title:'T'},()=>({head:'x',buttons:[['Sluiten',closePanel,true]]}));const text=document.querySelector('.question')?.textContent?.trim();closePanel();profile=was;return german&&FloorGermanCourse.bank.length===260&&FloorGermanCourse.bank.some(q=>q.prompt===text)}),'Floor gets one of 260 German questions in the world');
  // management mode: no pincode hash in the page; only the parent (according to the server) may open it
  let r=await pg.evaluate(async()=>{const src=[...document.scripts].map(s=>s.src).filter(Boolean);let txt='';for(const u of src)txt+=await (await fetch(u)).text();
   const real=window.fetch,as=who=>window.fetch=async(u,o)=>/whoami/.test(u)?new Response(JSON.stringify({who}),{status:200}):real(u,o);
