@@ -26,6 +26,9 @@ const wrong={eventId:"quiz-attempt-1",questionId:"Q1",subject:"Nederlands",stage
 assert.equal(C.answer(save,"tower-one",wrong).reason,"unverified-answer");
 assert.equal(C.answer(save,"tower-one",{...wrong,correct:true,verified:false}).reason,"unverified-answer");
 assert.equal(C.answer(save,"tower-one",{...wrong,correct:true,stageId:"clear"}).reason,"unverified-answer");
+assert.equal(C.answer(save,"tower-one",{...wrong,correct:true,subject:"Geschiedenis"}).reason,"unverified-answer","history no longer counts");
+assert.equal(C.answer(save,"tower-one",{...wrong,correct:true,subject:"Frans"}).ok,true,"Niek French answer counts at the ruin");
+assert.equal(C.answer(save,"tower-one",{...wrong,correct:true,subject:"Duits"}).ok,true,"Floor German answer counts at the ruin");
 let accepted=C.answer(save,"tower-one",{...wrong,correct:true});
 assert.equal(accepted.ok,true);
 assert.equal(C.answer(accepted.save,"tower-one",{...wrong,correct:true}).reason,"duplicate-answer");
@@ -46,7 +49,7 @@ while(!C.state(save,"tower-one").progress.finished){
   const stage=C.state(save,"tower-one").progress.next;
   for(let i=0;i<stage.questions;i++){
     attemptNo++;
-    const r=C.answer(save,"tower-one",{eventId:"answer-event-"+attemptNo,questionId:"Q"+attemptNo,subject:"Geschiedenis",stageId:stage.id,correct:true,verified:true});
+    const r=C.answer(save,"tower-one",{eventId:"answer-event-"+attemptNo,questionId:"Q"+attemptNo,subject:"Frans",stageId:stage.id,correct:true,verified:true});
     assert.equal(r.ok,true);
     save=r.save;
     if(i===0&&stage.questions>1)assert.equal(C.complete(save,"tower-one").reason,"needs-answers");
