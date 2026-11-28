@@ -3,7 +3,7 @@ const FR_GROUPS=[["Apprendre 1 — Frans → Nederlands","Vertaal naar het Neder
 const FR_KEY='skybound.french.niek.v1';
 const $=id=>document.getElementById(id);
 let deck=[],retryDeck=[],current=null,score=0,seen=0,mistakes=[],redo=false,sessionSize=0;
-function normalize(v){return v.normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').replace(/[’‘]/g,"'").toLocaleLowerCase('fr').replace(/[.,!?;:]/g,'').replace(/\\s+/g,' ').trim()}
+function normalize(v){return v.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[’‘]/g,"'").toLocaleLowerCase('fr').replace(/[.,!?;:]/g,'').replace(/\s+/g,' ').trim()}
 function correct(q,answer){return q[1].split('|').some(a=>normalize(a)===normalize(answer))}
 function saveProgress(){try{const p=JSON.parse(localStorage.getItem(FR_KEY)||'{}');const id=current[2];const prev=p[id]||{tries:0,correct:0};prev.tries++;if(correct(current,$('answer').value))prev.correct++;p[id]=prev;localStorage.setItem(FR_KEY,JSON.stringify(p))}catch{}}
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
