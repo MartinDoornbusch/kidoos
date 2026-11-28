@@ -7,7 +7,7 @@
 const ConstructionCampaign = (() => {
   const Projects = typeof ConstructionProjects !== "undefined" ? ConstructionProjects : require("./construction-projects.js");
   const Story = typeof ConstructionStory !== "undefined" ? ConstructionStory : require("./construction-story.js");
-  const SUBJECTS = new Set(["Duits", "Geschiedenis", "Nederlands"]);
+  const SUBJECTS = new Set(["Frans", "Duits", "Nederlands"]);
   const projectList = save => Array.isArray(save.constructionProjects) ? save.constructionProjects : [];
   const studyEntries = save => save.constructionStudy && typeof save.constructionStudy === "object" && !Array.isArray(save.constructionStudy) ? save.constructionStudy : {};
   const unlocks = save => Array.isArray(save.constructionUnlocks) ? save.constructionUnlocks : [];
