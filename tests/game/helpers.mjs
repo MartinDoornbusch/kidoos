@@ -1,7 +1,7 @@
 // Page-side helpers shared by the scenarios: installed once per page with installHelpers(pg).
 export async function installHelpers(pg){await pg.evaluate(()=>{
  // Answer the French question using the shared 135-question bank, including clock faces.
- window.__answer=(wrong=false)=>{const title=document.querySelector('.question')?.firstChild?.textContent?.trim();const q=FrenchCourse.bank.find(b=>b.displayPrompt===title);if(!q)throw Error('geen Franse vraag op het scherm: '+title);
+ window.__answer=(wrong=false)=>{const title=document.querySelector('.question')?.firstChild?.textContent?.trim();const course=profile==='Floor'?FloorGermanCourse:FrenchCourse;const q=course.bank.find(b=>b.displayPrompt===title);if(!q)throw Error('geen vraag gevonden bij het gekozen schoolvak: '+title);
   const ans=wrong?'testfout-antwoord':q.answer.split('|')[0],f=document.querySelector('#panel form');const btn=[...f.querySelectorAll('button')].find(b=>b.textContent.trim()===ans);
   if(btn&&!wrong)btn.click();else{const inp=f.querySelector('input');if(inp){inp.value=ans;f.requestSubmit()}else [...f.querySelectorAll('button')].find(b=>b.textContent.trim()!==q.answer.split('|')[0]).click()}};
  window.__click=label=>{const b=[...document.querySelectorAll('#panel button, #panel a')].find(b=>b.textContent.trim().startsWith(label));if(!b)throw Error('knop ontbreekt: '+label+' · '+[...document.querySelectorAll('#panel button')].map(b=>b.textContent).join('|'));b.click()};
