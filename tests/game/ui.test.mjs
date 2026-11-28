@@ -1,7 +1,7 @@
 // Desktop checks: subjects per child, management mode only for the parent, the toolbar, the atlas with the Wolkenkruin.
 import {installHelpers} from './helpers.mjs';
 export default async function(pg,{ok}){
- ok(await pg.evaluate(()=>!document.getElementById('history')&&!!document.getElementById('french')&&FrenchCourse.bank.length===135),'landing: French practice, no history button');
+ ok(await pg.evaluate(()=>!document.getElementById('history')&&!!document.getElementById('french')&&FrenchCourse.bank.length===123&&FrenchCourse.groups.length===7&&!FrenchCourse.bank.some(q=>['Mijn broer speelt voetbal.','Le cours commence à trois heures moins le quart.'].includes(q.prompt))),'landing: French practice, no history button');
  await pg.evaluate(()=>{localStorage.clear();document.getElementById('start').click()});await pg.waitForTimeout(5000);await installHelpers(pg);
  ok(await pg.evaluate(()=>['','kaart','tree'].map(k=>subject(k)).join()==='fr,fr,fr'),'Niek gets French in the game');
  ok(await pg.evaluate(()=>{askOne(subject(),{kicker:'T',title:'T'},()=>({head:'x',buttons:[['Sluiten',closePanel,true]]}));const q=document.querySelector('.question')?.firstChild?.textContent?.trim();closePanel();return FrenchCourse.bank.some(b=>b.displayPrompt===q)}),'a game question for Niek comes from the French bank');
