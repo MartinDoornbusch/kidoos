@@ -124,7 +124,7 @@ const loginWho=(()=>{const m=/(?:^|;\s*)sq_who=(Niek|Floor|Ouder)/.exec(document
 if(loginWho==='Niek'||loginWho==='Floor'){profile=loginWho;document.querySelectorAll('[data-profile]').forEach(b=>{b.hidden=b.dataset.profile!==loginWho;b.classList.toggle('selected',b.dataset.profile===loginWho)})}
 if(loginWho){const a=document.createElement('a');a.href='/api/logout';a.className='logout';a.textContent='Uitloggen · '+loginWho;document.querySelector('.landing nav div')?.appendChild(a);
  if(loginWho==='Ouder'){const c=document.createElement('a');c.href='/login.html';c.className='logout';c.textContent='Inlogcodes';document.querySelector('.landing nav div')?.appendChild(c)}}
-document.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{profile=b.dataset.profile;updateProfileMenu();world?.outfit(profile==="Floor"?"Nova":"Flint");document.querySelectorAll('[data-profile]').forEach(c=>c.classList.toggle('selected',c===b))});$('start').onclick=start;$('history').onclick=()=>{start();if(playing)historyMenu()};
+document.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{profile=b.dataset.profile;updateProfileMenu();world?.outfit(profile==="Floor"?"Nova":"Flint");document.querySelectorAll('[data-profile]').forEach(c=>c.classList.toggle('selected',c===b))});$('start').onclick=start;
 function needs(){const cp=cur(),t3=cp?.r;if(t3){const c=t3.progress.next.cost,planks=Math.max(0,(c.planken||0)-s.planken);return {hout:Math.max(0,(c.hout||0)+planks-s.hout),steen:Math.max(0,(c.steen||0)-s.steen),planks}}
  const c=stepCost();if(!c)return null;const planks=Math.max(0,c.planken-s.planken);
  return {hout:Math.max(0,c.hout+planks-s.hout),steen:Math.max(0,c.steen-s.steen),planks}}
@@ -276,38 +276,56 @@ function harvest(n){
  }
  swing()
 }
-// Which subject a pupil practises: Niek history (German chapter 7 is done since 1.23), Floor Dutch.
-function germanSkill(q){return German.groups[(German.bank[q.id]||q).skill]||'Duits'}
-function subject(kind){if(profile==='Floor')return 'nl';return 'hist'}
+// Niek oefent Frans (Unité 2); Floor oefent Nederlands.
+function subject(){return profile==='Floor'?'nl':'fr'}
 function nextDutch(){const bank=dutchBanks[profile],st=s.dutch||={good:0,total:0,cursor:0};st.retry||=[];
  const due=st.retry.find(r=>r.at<=st.total);if(due){st.retry=st.retry.filter(r=>r!==due);return due.i}
  const i=st.cursor%bank.length;st.cursor++;return i}
 // One question in the pupil's subject. onGraded(ok) updates the game and returns the follow-up buttons.
 function askOne(kind,{kicker,title,lead},onGraded){
- let q,prompt,task,check,record,correct,why,options=null,german=false,subj='Duits',qid='';
- if(kind==='de'){q=German.next(s.log,null);german=true;qid='de:'+q.id;prompt=q.sentence;task=q.task||'Schrijf het juiste antwoord.';correct=q.correct;why=q.why;
-  check=v=>German.accepts(q,v);record=ok=>{German.record(s.log,q,ok);Track.answer('Duits',germanSkill(q),ok)}}
- else if(kind==='hist'){const log=s.history??={turn:0,items:{}};q=HistoryCourse.next(log,null);subj='Geschiedenis';qid='hist:'+(q.id??q.prompt);prompt=q.prompt;task=HistoryCourse.task(q);correct=q.answer.split('|')[0];why=q.why;options=q.choices||null;
-  check=v=>HistoryCourse.accepts(q,v);record=ok=>{German.record(log,q,ok);Track.answer('Geschiedenis',HistoryCourse.titles[q.section]||'Geschiedenis',ok)}}
+ let q,prompt,task,check,record,correct,why,options=null,subj='Nederlands',qid='';
+ if(kind==='fr'){
+  const log=s.french??={turn:0,items:{}};q=FrenchCourse.next(log);subj='Frans';qid='fr:'+q.id;
+  prompt=q.displayPrompt;task=FrenchCourse.groups[q.section][1];correct=q.answer.split('|')[0];why='';
+  check=v=>FrenchCourse.accepts(q,v);
+  record=ok=>{FrenchCourse.record(log,q,ok);Track.answer('Frans',FrenchCourse.groups[q.section][0],ok)}
+ }
  else{const bank=dutchBanks[profile],i=nextDutch(),[topic,p,answer,w,t]=bank[i];subj='Nederlands';qid='nl:'+profile+':'+i;prompt=p;why=w;task=t||(Array.isArray(answer)?'Kies het beste antwoord.':'Typ je antwoord.');
   const norm=v=>v.trim().toLocaleLowerCase('nl').replace(/[“”"‘’',;:]/g,'').replace(/[.!?]+$/,'').replace(/\s+/g,' ').trim();
   const accepted=typeof answer==='string'?answer.split('|'):[answer[0]];correct=accepted[0];if(Array.isArray(answer))options=answer;
   check=v=>accepted.some(a=>norm(a)===norm(v));record=ok=>{Track.answer('Nederlands',topic,ok);const st=s.dutch;st.total++;if(ok)st.good++;else st.retry.push({i,at:st.total+3})}}
  show('<small>'+kicker+'</small><h2>'+title+'</h2>'+(lead?'<p>'+lead+'</p>':'')+'<div class="question"></div><p class="task"></p><form id="oneForm"></form>'+buttons());back();
- document.querySelector('.question').textContent=prompt;document.querySelector('.task').textContent=task;const form=$('oneForm');
+ document.querySelector('.question').textContent=prompt;if(kind==='fr'){const clock=FrenchCourse.clockSVG(q);if(clock)document.querySelector('.question').append(clock)}document.querySelector('.task').textContent=task;const form=$('oneForm');
  function grade(value){
   const ok=check(value);record(ok);const next=onGraded(ok,{subject:subj,qid:String(qid).slice(0,110)});
   show('<small>'+kicker+'</small><h2>'+next.head+'</h2>'+(next.note?'<p>'+next.note+'</p>':'')+'<p class="youranswer"></p><div class="question"></div><p class="why"></p><div class="row" id="oneNext"></div>');
   document.querySelector('.youranswer').textContent=ok?'Goed antwoord:':'Jouw antwoord: '+value.trim()+' · Het goede antwoord is:';document.querySelector('.question').textContent=correct;
-  document.querySelector('.why').textContent=(!ok&&german&&German.nearMiss(q,value)?'Bijna goed, alleen de hoofdletters kloppen niet. ':'')+(why||'');
+  document.querySelector('.why').textContent=why||'';
   for(const [label,fn,primary] of next.buttons){const b=document.createElement('button');b.textContent=label;if(primary)b.className='primary';b.onclick=fn;$('oneNext').append(b)}
   updateHUD()
  }
  if(options){const opts=options.slice();for(let i=opts.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[opts[i],opts[j]]=[opts[j],opts[i]]}
   for(const o of opts){const b=document.createElement('button');b.type='button';b.textContent=o;b.onclick=()=>grade(o);form.append(b)}}
  else{form.innerHTML='<input required id="oneWord" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Jouw antwoord"><div id="oneLetters"></div><button class="primary">Controleer antwoord</button>';
-  const input=$('oneWord');if(german)for(const ch of ['ä','ö','ü','ß','Ä','Ö','Ü']){const b=document.createElement('button');b.type='button';b.textContent=ch;b.onclick=()=>{input.setRangeText(ch,input.selectionStart,input.selectionEnd,'end');input.focus()};$('oneLetters').append(b)}
+  const input=$('oneWord');
   form.onsubmit=e=>{e.preventDefault();if(input.value.trim())grade(input.value)};if(!matchMedia('(pointer:coarse)').matches)input.focus()}
+}
+// Oefenronde Frans. Bij reparaties leveren uitsluitend juiste antwoorden een instructiezegel op.
+function frenchRound(isMission,turn=0,score=0){
+ if(profile!=='Niek'){notify('De Franse les is voor Niek · HAVO 2.');return}
+ if(isMission&&(!mission()||s.seals>=mission()[3])){workshop();return}
+ if(!isMission&&turn>=5){
+  show('<small>FRANS · NIEK · HAVO 2</small><h2>'+score+' van '+turn+' goed</h2><p>Je kunt alle 135 vragen ook per onderdeel oefenen in de Franse overhoring.</p><div class="row"><button id="frenchAgain" class="primary">Nog een ronde</button><button id="frenchFull">Volledige overhoring</button></div>'+buttons());back();
+  $('frenchAgain').onclick=()=>frenchRound(false);$('frenchFull').onclick=()=>location.href='frans.html';return
+ }
+ const title=isMission?'Franse werkinstructie · '+s.seals+' van '+mission()[3]:'Frans · vraag '+(turn+1)+' van 5';
+ askOne('fr',{kicker:'FRANS · UNITÉ 2 · NIEK',title,lead:isMission?'Een goed antwoord helpt je de reparatie af te maken.':'Een goed antwoord levert je een munt op.'},ok=>{
+  if(ok){if(isMission)s.seals++;else coin()}
+  persist();
+  const finished=isMission?s.seals>=mission()[3]:turn+1>=5;
+  return {head:ok?'Goed! '+(isMission?'Instructie opgelost':'+1 munt'):'Nog niet goed',note:isMission?'Instructies opgelost: '+s.seals+' van '+mission()[3]:'',
+    buttons:[[finished?(isMission?'Naar de reparatie':'Bekijk resultaat'):'Volgende opdracht',()=>finished?(isMission?workshop():frenchRound(false,5,score+Number(ok))):frenchRound(isMission,turn+1,score+Number(ok)),true],['Stoppen',closePanel]]}
+ })
 }
 // A tool assignment from a resident: collect enough right answers and the tool is yours.
 function toolQuest(id){const t=TOOLS[id],h=houseOf(t.owner),prog=()=>s.toolProgress[id]||0;
@@ -355,11 +373,11 @@ function workshop(){let m=mission();if(!m)return;
  const tools=missionTools[s.stage].filter(id=>!s.tools[id]),enough=s.hout>=m[1]&&s.steen>=m[2]&&s.planken>=(m[4]||0)&&!tools.length&&(s.stage!==2||s.rings.length===3);
  const meters=(m[1]?'<div class="meter">Hout <b>'+s.hout+' / '+m[1]+'</b></div>':'')+(m[4]?'<div class="meter">Planken <b>'+s.planken+' / '+m[4]+'</b></div>':'')+'<div class="meter">Steen <b>'+s.steen+' / '+m[2]+'</b></div>'+missionTools[s.stage].map(id=>'<div class="meter">'+TOOLS[id].name+' <b>'+(s.tools[id]?'in je rugzak':'nog halen bij '+houseOf(TOOLS[id].owner).name)+'</b></div>').join('')+(s.stage===2?'<div class="meter">Windringen <b>'+s.rings.length+' / 3</b></div>':'')+'<div class="meter">Instructies opgelost <b>'+s.seals+' / '+m[3]+'</b></div>';
  const saw=m[4]&&s.planken<m[4]?(s.tools.zaag?'<button class="primary" id="saw">Planken zagen · '+s.hout+' hout</button>':'<p>Voor planken heb je de zaag van '+houseOf('bram').name+' nodig.</p>'):'';
- show('<small>WERKPLAATS · '+area().name.toUpperCase()+'</small><h2>'+m[0]+'</h2><p>'+(s.stage===2?'Spring door de drie gouden windringen en stel het baken af met de opdrachten.':'Verzamel het materiaal en los opdrachten op voor de werkplaats. Daarna kun je de brug echt oversteken.')+'</p>'+meters+(saw?'<div class="row">'+saw+'</div>':'')+(enough?'<div class="row"><button class="primary" id="work">'+(s.seals>=m[3]?'Reparatie uitvoeren':(profile==='Floor'?'Oefen Nederlands':'Oefen geschiedenis'))+'</button>'+(s.seals<m[3]&&profile==='Niek'?'<button id="dutchMission">Oefen Nederlands</button>':'')+'</div>':'<p>Volg de pijl op je kompas om verder te komen.</p>')+buttons());back();
+ show('<small>WERKPLAATS · '+area().name.toUpperCase()+'</small><h2>'+m[0]+'</h2><p>'+(s.stage===2?'Spring door de drie gouden windringen en stel het baken af met de opdrachten.':'Verzamel het materiaal en los opdrachten op voor de werkplaats. Daarna kun je de brug echt oversteken.')+'</p>'+meters+(saw?'<div class="row">'+saw+'</div>':'')+(enough?'<div class="row"><button class="primary" id="work">'+(s.seals>=m[3]?'Reparatie uitvoeren':(profile==='Floor'?'Oefen Nederlands':'Oefen Frans'))+'</button>'+(s.seals<m[3]&&profile==='Niek'?'<button id="dutchMission">Oefen Nederlands</button>':'')+'</div>':'<p>Volg de pijl op je kompas om verder te komen.</p>')+buttons());back();
  if($('saw'))$('saw').onclick=()=>sawPlanks();
  if($('dutchMission'))$('dutchMission').onclick=()=>dutchRound(true);
- if($('historyMission'))$('historyMission').onclick=()=>historyQuestion(null,true);
- if(enough)$('work').onclick=()=>s.seals>=m[3]?finishMission():profile==="Floor"?dutchRound(true):historyQuestion(null,true)}
+ 
+ if(enough)$('work').onclick=()=>s.seals>=m[3]?finishMission():profile==="Floor"?dutchRound(true):frenchRound(true)}
 function partsWorkshop(m){const P=missionParts[s.stage],n=partsBuilt(),lastStep=n>=P.length-1,c=P[Math.min(n,P.length-1)][1];
  const tools=missionTools[s.stage].filter(id=>!s.tools[id]),planksLeft=P.slice(n).reduce((a,p)=>a+(p[1].planken||0),0);
  const list='<div class="mlevels" style="grid-template-columns:1fr"><div class="mlevel"><b>Onderdelen</b>'+P.map((p,i)=>'<div class="mrow '+(i<n?'done':i===n?'now':'later')+'"><i>'+(i<n?'✓':i===n?'▶':'')+'</i><span>'+p[0]+' · '+partCost(p[1])+(i===P.length-1?' · plus de reparatie':'')+'</span></div>').join('')+'</div></div>';
@@ -368,14 +386,14 @@ function partsWorkshop(m){const P=missionParts[s.stage],n=partsBuilt(),lastStep=
  const saw=planksLeft&&s.planken<(c.planken||0)?(s.tools.zaag?'<button class="primary" id="saw">Planken zagen · '+s.hout+' hout</button>':'<p>Voor planken heb je de zaag van '+houseOf('bram').name+' nodig.</p>'):'';
  let act='';
  if(!lastStep)act=canPay(c)?'<button class="primary" id="part">Bouw: '+P[n][0].toLowerCase()+'</button>':'<p>Nog nodig voor dit onderdeel: '+['hout','steen','planken'].filter(k=>(s[k]||0)<c[k]).map(k=>(c[k]-s[k])+' '+k).join(' en ')+'.</p>';
- else if(canPay(c)&&!tools.length)act=s.seals>=m[3]?'<button class="primary" id="work">Reparatie uitvoeren · '+P[n][0].toLowerCase()+'</button>':'<button class="primary" id="work">'+(profile==='Floor'?'Oefen Nederlands':'Oefen geschiedenis')+'</button>'+(profile==='Niek'?'<button id="dutchMission">Oefen Nederlands</button>':'');
+ else if(canPay(c)&&!tools.length)act=s.seals>=m[3]?'<button class="primary" id="work">Reparatie uitvoeren · '+P[n][0].toLowerCase()+'</button>':'<button class="primary" id="work">'+(profile==='Floor'?'Oefen Nederlands':'Oefen Frans')+'</button>'+(profile==='Niek'?'<button id="dutchMission">Oefen Nederlands</button>':'');
  else act='<p>'+(tools.length?'Haal eerst je gereedschap op. ':'')+(canPay(c)?'':'Nog nodig: '+['hout','steen','planken'].filter(k=>(s[k]||0)<c[k]).map(k=>(c[k]-s[k])+' '+k).join(' en ')+'.')+'</p>';
  show('<small>WERKPLAATS · '+area().name.toUpperCase()+'</small><h2>'+m[0]+'</h2><p>Bouw stap voor stap: leg elk onderdeel zodra je het materiaal hebt. Het laatste onderdeel is de reparatie zelf: daarvoor los je ook de instructies op.</p>'+list+meters+(saw||act?'<div class="row">'+saw+act+'</div>':'')+buttons());back();
  if($('saw'))$('saw').onclick=()=>sawPlanks(c.planken,workshop);
  if($('part'))$('part').onclick=()=>{if(!canPay(c))return;pay(c);s.parts={m:s.stage,n:n+1};world.sync(s);persist();updateHUD();notify(P[n][0]+' gebouwd!');world.burst?.(p.x,p.y+1.5,p.z,0xffd27a);workshop()};
  if($('dutchMission'))$('dutchMission').onclick=()=>dutchRound(true);
- if($('historyMission'))$('historyMission').onclick=()=>historyQuestion(null,true);
- if($('work'))$('work').onclick=()=>s.seals>=m[3]?finishMission():profile==="Floor"?dutchRound(true):historyQuestion(null,true)}
+ 
+ if($('work'))$('work').onclick=()=>s.seals>=m[3]?finishMission():profile==="Floor"?dutchRound(true):frenchRound(true)}
 function finishMission(){let m=mission();if(!m)return;const P=missionParts[s.stage],last=P&&P[P.length-1],c=P?last[1]:{hout:m[1],steen:m[2],planken:m[4]||0};
  if(P&&partsBuilt()<P.length-1)return;
  if(s.seals<m[3]||!canPay(c)||missionTools[s.stage].some(id=>!s.tools[id])||s.stage===2&&s.rings.length!==3)return;pay(c);s.parts=null;s.stage++;s.seals=0;world.sync(s);persist();closePanel();notify({1:'Brug gereed! Steek over naar de Bloesemvallei.',2:'Zwever vrijgespeeld! Spring en druk in de lucht opnieuw op Spring.',3:'Het baken brandt! De windroute is weer open.',4:'De molen draait weer!',5:'De kraan hijst weer stenen!',6:'Het signaalvuur brandt op de Valkenrots!'}[s.stage]);
@@ -540,32 +558,6 @@ function furnishPanel(){const info=houseInfo();if(!info||!info.progress.finished
 function housePanel(){const info=houseInfo();if(!info){designPanel();return}if(info.progress.finished)furnishPanel();else projPanel(L4)}
 function restartGame(){show('<small>OPNIEUW BEGINNEN</small><h2>Weet je het zeker?</h2><p>Alle voortgang van '+profile+' wordt gewist: missies, grondstoffen, gereedschap, munten en gebouwde spullen. Je begint weer bij level 1 op Windhaven.</p><div class="row"><button id="wipe" class="primary">Ja, begin opnieuw</button><button id="back">Nee, terug</button></div>');back();
  $('wipe').onclick=()=>{try{localStorage.removeItem(key())}catch{}restore();persist();closePanel();notify('Een nieuw begin! Bram en Mara helpen je aan een bijl en een houweel.')}}
-function school(){
- show('<small>DUITS · HOOFDSTUK 7</small><h2>Toetstraining</h2><p>Kies een onderdeel of oefen alles door elkaar. De toets bevat ook een onbekende leestekst.</p><div id="subjects"></div><div class="row"><button id="mix">Gemengde training</button><button id="reference">Bekijk de leerlijst</button></div>'+buttons());back();
- German.groups.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>exercise(false,i);$('subjects').append(b)});$('mix').onclick=()=>exercise(false);$('reference').onclick=learnList
-}
-function learnList(){
- show('<small>HOOFDSTUK 7</small><h2>Leerlijst</h2><div id="lists"></div><div class="row"><button id="training">Naar de training</button></div>');
- German.groups.forEach((name,i)=>{
-  const section=document.createElement('details'),summary=document.createElement('summary');
-  const cards=German.bank.filter(q=>q.skill===i);summary.textContent=name+' ('+cards.length+')';section.append(summary);
-  for(const q of cards){const row=document.createElement('div'),prompt=document.createElement('span'),answer=document.createElement('b');row.className='studyline';prompt.textContent=q.sentence;answer.textContent=q.correct;row.append(prompt,answer);section.append(row)}
-  $('lists').append(section)
- });$('training').onclick=school
-}
-function exercise(mission,skill=null){
- const q=German.next(s.log,skill);
- const instructions=['Schrijf het Duitse woord. Neem bij een zelfstandig naamwoord het lidwoord over.','Geef de Nederlandse vertaling, inclusief het lidwoord als dat erbij hoort.','Geef de Nederlandse betekenis.','Schrijf de hele zin of afsluiting in het Duits.','Vul het Duitse voorzetsel in.','Schrijf de juiste Duitse vorm. Let op sie en Sie.'];
- show('<small>HOOFDSTUK 7 · '+German.groups[q.skill]+'</small><h2>'+(mission?'Werkinstructie':'Toetstraining')+'</h2><div class="question"></div><p>'+(q.task||instructions[q.skill])+'</p><form id="answer"><input id="word" required autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Jouw antwoord"><div id="letters"></div><div class="row"><button class="primary">Controleer antwoord</button></div></form>'+buttons());back();
- document.querySelector('.question').textContent=q.sentence;
- const input=$('word');
- if(q.language==='de')for(const ch of ['ä','ö','ü','ß','Ä','Ö','Ü']){const b=document.createElement('button');b.type='button';b.textContent=ch;b.onclick=()=>{input.setRangeText(ch,input.selectionStart,input.selectionEnd,'end');input.focus()};$('letters').append(b)}
- $('answer').onsubmit=e=>{e.preventDefault();const reply=input.value,ok=German.accepts(q,reply);German.record(s.log,q,ok);Track.answer('Duits',germanSkill(q),ok);if(ok&&mission)s.seals++;if(ok&&!mission)coin();persist();
- show('<small>'+(ok?'INSTRUCTIE BEGREPEN':'HERHALING INGEPLAND')+'</small><h2>'+(ok?'Helemaal goed!':'Kijk nog even mee')+'</h2><p class="source"></p><div class="question"></div><p class="youranswer"></p><p class="why"></p><div class="row"><button id="continue" class="primary">'+(mission&&s.seals>=mission()[3]?'Naar de reparatie':'Volgende opdracht')+'</button></div>'+buttons());
- document.querySelector('.source').textContent=q.sentence;document.querySelector('.question').textContent=q.correct;document.querySelector('.youranswer').textContent=ok?'':'Jouw antwoord: '+reply;document.querySelector('.why').textContent=(!ok&&German.nearMiss(q,reply)?'Bijna goed, alleen de hoofdletters kloppen niet. In het Duits krijgt elk zelfstandig naamwoord een hoofdletter, net als de beleefde vorm Sie. ':'')+q.why;back();
- $('continue').onclick=()=>mission&&s.seals>=mission()[3]?workshop():exercise(mission,skill)};
- if(!matchMedia('(pointer:coarse)').matches)input.focus()
-}
 function clearPlacement(){placement=null;if(preview){preview.traverse(o=>{if(o.isMesh)o.material.dispose()});world.scene.remove(preview);preview=null}}
 function chooseBuild(){if(currentRoom||!playing||$('panel').open)return;if(placement){clearPlacement();updateHUD();return}
  show('<small>BOUWBOEK</small><h2>Eigen bouwwerken</h2><p>Kies een ontwerp. Loop naar een vrije plek en plaats het met E of de plaatsknop. Bouwblokken kun je naast elkaar zetten, stapelen en beklimmen. Sta je ervoor, dan pak je een bouwwerk met E weer op.</p><div class="row"><button id="crate">Bouwblok · 1 hout</button><button id="lamp">Lantaarn · 1 steen</button>'+(s.items.werkbank?'':'<button id="bench">Werkbank · 4 planken of 4 hout</button>')+['werkbank','bloembak','bankje','vlag'].filter(k=>s.items[k]).map(k=>'<button data-item="'+k+'">'+k[0].toUpperCase()+k.slice(1)+' · '+s.items[k]+' over</button>').join('')+'</div><p>In je rugzak: '+s.hout+' hout, '+s.steen+' steen en '+(s.planken||0)+' planken. Op een werkbank maak je zelf bankjes, bloembakken en vlaggen; je kunt ze ook kopen in de handelspost.</p>'+buttons());back();
@@ -585,7 +577,9 @@ function site(){let x=Math.round((p.x-Math.sin(p.heading)*2.9)/2)*2,z=Math.round
  return {x,y,z,valid}}
 function place(){let b=site();if(!b.valid){notify('Zoek een vrije plek op het eiland.');return}const item=!['blok','lamp'].includes(placement);let material=placement==='blok'?'hout':'steen';if(item?!s.items[placement]:!s[material]){clearPlacement();return}
  s.builds.push({x:b.x,y:b.y,z:b.z,type:placement});if(item)s.items[placement]--;else s[material]--;clearPlacement();world.sync(s);persist();updateHUD();notify('Bouwwerk geplaatst')}
-function logbook(){show('<small>VLUCHTLOG · '+profile.toUpperCase()+'</small><h2>Jouw expeditie</h2><p>'+(s.stage<3?'Level 1: '+s.stage+' van 3 missies voltooid.':(s.level||1)<2?'Level 1 voltooid. Level 2 staat klaar.':l3On()?'Level 3: '+l3().progress.current+' van 5 fases van de wachttoren hersteld.':(s.level||1)>=4&&houseReady()?(houseInfo()?(houseInfo().progress.finished?((s.level||1)>=5?(l5Done()?((s.level||1)>=6&&l6()?(l6Done()?'Alle zes de levels voltooid. De Wolkentuin bloeit en de Hemelvaarder brengt je er altijd heen.':'Level 6: '+l6().progress.current+' van 5 fases van de Wolkentuin hersteld.'):'Alle vijf de levels voltooid. De Hemelvaarder brengt je naar de Wolkenkruin.'+(s.skyVisited?' Level 6 staat klaar: De Wolkentuin.':'')):'Level 5: '+(l5()?.progress.current||0)+' van 5 fases van De Hemelvaarder hersteld.'):'Level 4 voltooid. Level 5 staat klaar: De Wolkenkruin.'):'Level 4: '+houseInfo().progress.current+' van 5 fases van je huis gebouwd.'):'Level 4: ontwerp je huis.'):l3Done()?'Level 3 voltooid. Level 4 staat klaar.':s.stage>=6?'Level 2 voltooid. Level 3 staat klaar.':'Level 2: '+(s.stage-3)+' van 3 missies voltooid.')+' Vandaag heb je '+Track.minutesToday()+' minuten geoefend. Per vaardigheid zie je hoeveel antwoorden goed waren van alle pogingen.</p>'+(profile==='Niek'?German.groups.map((g,i)=>{let entries=Object.values(s.log.items).filter(e=>German.bank[e.id].skill===i);return '<div class="meter">'+g+'<b>'+entries.reduce((a,e)=>a+e.good,0)+' / '+entries.reduce((a,e)=>a+e.attempts,0)+'</b></div>'}).join('')+'<p>'+Object.values(s.log.items).filter(e=>e.due!==null).length+' opdrachten staan klaar voor herhaling.</p>':'<p>Geschiedenis wordt toegevoegd zodra je havo 3-stof er is.</p>')+dutchStats()+(s.best?'<p>Persoonlijk record windrace: '+s.best.toFixed(1)+' seconden.</p>':'')+'<h3>Dorpsonderzoeken</h3>'+villageHomes.map(h=>'<div class="meter">'+h.place+' · '+h.name+'<b>'+(s.village?.[h.key]?'Afgerond':'Open')+'</b></div>').join('')+'<div class="row"><button id="historyLog">Oefen geschiedenis</button><button id="practiceNL">Oefen Nederlands</button><button id="pilot">Wissel personage</button>'+(s.stage===3&&(s.level||1)<2?'<button id="lvl2" class="primary">Start level 2</button>':'')+(s.stage>=6&&(s.level||1)<3?'<button id="lvl3" class="primary">Start level 3</button>':'')+(l3Done()&&(s.level||1)<4?'<button id="lvl4" class="primary">Start level 4</button>':'')+(houseDone()&&(s.level||1)<5?'<button id="lvl5" class="primary">Start level 5</button>':'')+(l6Ready()&&(s.level||1)<6?'<button id="lvl6" class="primary">Start level 6</button>':'')+((s.level||1)>=4&&houseReady()?'<button id="myhouse">Mijn huis</button>':'')+'<button id="restart">Opnieuw beginnen</button></div><p><a href="art/credits.txt" target="_blank" rel="noopener">Makers van de 3D-beelden</a></p>'+buttons());back();$('practiceNL').onclick=()=>dutchRound(false);if($('lvl2'))$('lvl2').onclick=startLevel2;if($('lvl3'))$('lvl3').onclick=startLevel3;if($('lvl4'))$('lvl4').onclick=startLevel4;if($('lvl5'))$('lvl5').onclick=startLevel5;if($('lvl6'))$('lvl6').onclick=startLevel6;if($('myhouse'))$('myhouse').onclick=housePanel;$('restart').onclick=restartGame;$('historyLog').disabled=profile==='Floor';$('historyLog').onclick=historyMenu;$('pilot').onclick=()=>{persist();playing=false;clearPlacement();$('panel').close();$('hud').hidden=true;$('entry').hidden=false}}
+function logbook(){show('<small>VLUCHTLOG · '+profile.toUpperCase()+'</small><h2>Jouw expeditie</h2><p>'+(s.stage<3?'Level 1: '+s.stage+' van 3 missies voltooid.':(s.level||1)<2?'Level 1 voltooid. Level 2 staat klaar.':l3On()?'Level 3: '+l3().progress.current+' van 5 fases van de wachttoren hersteld.':(s.level||1)>=4&&houseReady()?(houseInfo()?(houseInfo().progress.finished?((s.level||1)>=5?(l5Done()?((s.level||1)>=6&&l6()?(l6Done()?'Alle zes de levels voltooid. De Wolkentuin bloeit en de Hemelvaarder brengt je er altijd heen.':'Level 6: '+l6().progress.current+' van 5 fases van de Wolkentuin hersteld.'):'Alle vijf de levels voltooid. De Hemelvaarder brengt je naar de Wolkenkruin.'+(s.skyVisited?' Level 6 staat klaar: De Wolkentuin.':'')):'Level 5: '+(l5()?.progress.current||0)+' van 5 fases van De Hemelvaarder hersteld.'):'Level 4 voltooid. Level 5 staat klaar: De Wolkenkruin.'):'Level 4: '+houseInfo().progress.current+' van 5 fases van je huis gebouwd.'):'Level 4: ontwerp je huis.'):l3Done()?'Level 3 voltooid. Level 4 staat klaar.':s.stage>=6?'Level 2 voltooid. Level 3 staat klaar.':'Level 2: '+(s.stage-3)+' van 3 missies voltooid.')+' Vandaag heb je '+Track.minutesToday()+' minuten geoefend. Per vaardigheid zie je hoeveel antwoorden goed waren van alle pogingen.</p>'+(profile==='Niek'?FrenchCourse.groups.map((g,i)=>{const entries=Object.entries((s.french||{items:{}}).items||{}).filter(([id])=>Number(id.split('-')[0])===i).map(([,entry])=>entry);
+  return '<div class="meter">'+g[0]+'<b>'+entries.reduce((a,e)=>a+(e.good||0),0)+' / '+entries.reduce((a,e)=>a+(e.attempts||0),0)+'</b></div>'
+ }).join(''):'')+dutchStats()+(s.best?'<p>Persoonlijk record windrace: '+s.best.toFixed(1)+' seconden.</p>':'')+'<h3>Dorpsonderzoeken</h3>'+villageHomes.map(h=>'<div class="meter">'+h.place+' · '+h.name+'<b>'+(s.village?.[h.key]?'Afgerond':'Open')+'</b></div>').join('')+'<div class="row">'+(profile==='Niek'?'<button id="frenchLog">Oefen Frans</button>':'')+'<button id="practiceNL">Oefen Nederlands</button><button id="pilot">Wissel personage</button>'+(s.stage===3&&(s.level||1)<2?'<button id="lvl2" class="primary">Start level 2</button>':'')+(s.stage>=6&&(s.level||1)<3?'<button id="lvl3" class="primary">Start level 3</button>':'')+(l3Done()&&(s.level||1)<4?'<button id="lvl4" class="primary">Start level 4</button>':'')+(houseDone()&&(s.level||1)<5?'<button id="lvl5" class="primary">Start level 5</button>':'')+(l6Ready()&&(s.level||1)<6?'<button id="lvl6" class="primary">Start level 6</button>':'')+((s.level||1)>=4&&houseReady()?'<button id="myhouse">Mijn huis</button>':'')+'<button id="restart">Opnieuw beginnen</button></div><p><a href="art/credits.txt" target="_blank" rel="noopener">Makers van de 3D-beelden</a></p>'+buttons());back();$('practiceNL').onclick=()=>dutchRound(false);if($('lvl2'))$('lvl2').onclick=startLevel2;if($('lvl3'))$('lvl3').onclick=startLevel3;if($('lvl4'))$('lvl4').onclick=startLevel4;if($('lvl5'))$('lvl5').onclick=startLevel5;if($('lvl6'))$('lvl6').onclick=startLevel6;if($('myhouse'))$('myhouse').onclick=housePanel;$('restart').onclick=restartGame;if($('frenchLog'))$('frenchLog').onclick=()=>frenchRound(false);$('pilot').onclick=()=>{persist();playing=false;clearPlacement();$('panel').close();$('hud').hidden=true;$('entry').hidden=false}}
 $('journal').onclick=logbook;$('adminbtn').hidden=!(admin.asked||loginWho==='Ouder');$('adminbtn').onclick=adminOpen;$('mapbtn').onclick=()=>{show('<small>ATLAS · NOORD ↑</small><h2>De windroute</h2><canvas id="atlas" width="600" height="470" aria-label="Kaart met eilanden, bruggen en je positie"></canvas>'+missionOverview()+buttons());drawAtlas();back()};
 $('act').onclick=act;$('build').onclick=chooseBuild;$('eat').onclick=eat;function jump(){if(currentRoom||admin.fly)return;if(p.on){p.vy=7.8;p.on=false}else if(s.stage>=2&&p.y>.35){p.glide=!p.glide;if(p.glide)notify('Zwever open · stuur met je gewone besturing')}}$('jump').onclick=jump;
 // Physical keys (e.code) keep WASD working with Shift, Caps Lock or another layout. Synthetic test events without a code fall back to e.key.
@@ -798,12 +792,12 @@ requestAnimationFrame(frame);
 
 function updateProfileMenu(){
  const floor=profile==='Floor';
- $('history').disabled=floor;
- $('history').textContent=floor?'Geschiedenis · volgt':'Geschiedenis';
- document.querySelector('.profilelabel').textContent=floor?'FLOOR · HAVO 3 · geschiedenis volgt':'NIEK · HAVO 2';
+ $('french').hidden=floor;
+ document.querySelector('.profilelabel').textContent=floor?'FLOOR · HAVO 3':'NIEK · HAVO 2';
  try{sessionStorage.setItem('skybound.pupil',profile)}catch{}
 }
 $('dutch').onclick=()=>{start();if(playing)dutchRound(false)};
+$('french').onclick=()=>{if(profile==='Niek'){start();if(playing)frenchRound(false)}};
 let remembered;try{remembered=sessionStorage.getItem('skybound.pupil')}catch{}
 document.querySelector('[data-profile="'+(loginWho==='Niek'||loginWho==='Floor'?loginWho:remembered==='Floor'?'Floor':'Niek')+'"]').click();
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing&&!admin.on){Track.save();Track.sync(snapshot,true)}});
